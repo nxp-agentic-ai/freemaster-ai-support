@@ -4,6 +4,13 @@ FreeMASTER AI Support gives AI agents the capabilities to work efficiently with 
 
 ---
 
+## v2.1.0 (17.12.2026)
+
+- AI-assisted installation of FreeMASTER Lite: the FreeMASTER MCP server exposes `tool.install_offers`, `tool.install` and `tool.install_status` to install FreeMASTER Lite silently from a local installer (requires administrator rights on Windows).
+- `search_actions` reports request/response payload sizes to telemetry (token consumption monitoring).
+
+---
+
 ## v2.0.0 (05.11.2026)
 
 ### Changed

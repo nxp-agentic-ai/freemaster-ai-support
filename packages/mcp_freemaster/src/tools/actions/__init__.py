@@ -9,6 +9,10 @@
 # license terms, then you may not retain, install, activate or otherwise
 # use the software.
 
+from nxp.mcp.shared.install import build_install_actions
+
+from ...install import FreemasterProvider
+
 from .server_connection import WS_CONNECT, WS_DISCONNECT
 from .utils import GET_APP_VERSION, STOP_SERVER
 from .embedded_symbols import READ_ELF, READ_TSA
@@ -30,5 +34,6 @@ ACTIONS = (
     DEFINE_VARIABLE,
     GET_VARIABLE_INFO,
     READ_VARIABLE,
-    WRITE_VARIABLE
+    WRITE_VARIABLE,
+    *build_install_actions(FreemasterProvider),
 )

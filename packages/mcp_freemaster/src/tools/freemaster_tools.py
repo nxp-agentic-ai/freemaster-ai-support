@@ -13,7 +13,7 @@ import logging
 from typing import Any, Optional
 from fastmcp import FastMCP
 
-from nxp.mcp.shared import ActionCatalog, execute_action, search_actions
+from nxp.mcp.shared import ActionCatalog, execute_action, record_current_span_payload_sizes, search_actions
 
 from .actions import ACTIONS
 from nxp.mcp.freemaster.metadata import MCP_SERVER_NAME
@@ -45,14 +45,19 @@ def register_freemaster_tools(mcp: FastMCP, cfg: FreeMASTERMcpServerConfig) -> N
         strategy: str = "bm25",
     ) -> dict[str, Any]:
         action_contracts = [action.contract for action in action_catalog.actions.values()]
-        limit = max(1, min(limit, len(action_contracts)))
+        normalized_limit = max(1, min(limit, len(action_contracts)))
         outcome = search_actions(
             action_contracts,
             query=query,
-            limit=limit,
+            limit=normalized_limit,
             strategy=strategy,
         )
-        return outcome.to_response()
+        response = outcome.to_response()
+        record_current_span_payload_sizes(
+            request={"query": query, "limit": limit, "strategy": strategy},
+            response=response,
+        )
+        return response
 
     @mcp.tool(
         name="execute_action",

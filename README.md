@@ -14,6 +14,7 @@ The server connects to FreeMASTER Lite through its WebSocket JSON-RPC API and ca
 - Single MCP server for FreeMASTER Lite over its WebSocket JSON-RPC API
 - Search/execute model - two MCP tools (`search_actions`, `execute_action`) front a catalog of FreeMASTER actions, keeping the tool list short and token-efficient
 - Session handling - one stable session per FreeMASTER Lite endpoint, transparent reconnect, `session_id` optional when a single session is open
+- AI-assisted installation - the agent can install FreeMASTER Lite silently from a local installer (`tool.install_offers`, `tool.install`, `tool.install_status`)
 - Skills system - markdown skill files served as MCP resources for agent guidance
 - Standalone mode - the server runs on its own with its own config file
 - Optional gateway composition via mcp-core (`nxp.mcp.servers` entry-point, namespace-prefixed tools)
@@ -77,6 +78,8 @@ The server connects to FreeMASTER Lite through its WebSocket JSON-RPC API and ca
 
 Install FreeMASTER Lite (see [Prerequisites](#prerequisites)). Note the port its JSON-RPC API listens on if you change the default (8090).
 
+> **Note** Once the MCP server is registered (Step 3), the agent can also install FreeMASTER Lite for you: download the installer (e.g. `SW32_FreeMASTER_Lite_<version>.exe`) and ask the agent to install it. The server runs the installer silently through the `tool.install` action. On Windows, administrator rights are required - accept the Windows prompt, or start the agent from an elevated shell.
+
 ### Step 2 - Install the MCP server
 
 Clone the repository and install the server into a virtual environment:
@@ -92,7 +95,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-`requirements.txt` installs `nxp-mcp-shared` from the [mcp-core](https://github.com/nxp-agentic-ai/mcp-core) GitHub release (tag `v2.0.0`) and the FreeMASTER server (`packages/mcp_freemaster`) in editable mode.
+`requirements.txt` installs `nxp-mcp-shared` from the [mcp-core](https://github.com/nxp-agentic-ai/mcp-core) GitHub release (tag `v2.1.0`) and the FreeMASTER server (`packages/mcp_freemaster`) in editable mode.
 
 > **Note** If the mcp-core release is not publicly accessible for your account, pip cannot download the `nxp-mcp-shared` wheel. Store your GitHub credentials in `~/.netrc` (`%USERPROFILE%\_netrc` on Windows) for `github.com` and `api.github.com`; never embed a token in the URL inside `requirements.txt`.
 
@@ -159,6 +162,9 @@ The catalog contains the following actions. Every `rpc.*` action also accepts an
 | `rpc.GetVariableInfo` | `name` | Retrieve a project variable definition |
 | `rpc.ReadVariable` | `name` | Read a project variable value |
 | `rpc.WriteVariable` | `name`, `value` | Write a value into a project variable |
+| `tool.install_offers` | `component`, `components`, `installed` (all optional) | List the install offers for FreeMASTER Lite (method, download URL, elevation requirement) |
+| `tool.install` | `sourceComponent`, `installDir`, `component`, `dryRun` (all optional) | Install FreeMASTER Lite silently from a local installer; `dryRun` previews the command without running it |
+| `tool.install_status` | `jobId`, `waitMs` | Poll an install that returned `status='running'` |
 
 A typical sequence is `ws.connect` -> `rpc.StartComm` -> `rpc.IsBoardDetected` -> `rpc.ReadELF` / `rpc.ReadTSA` -> `rpc.ReadVariable` / `rpc.WriteVariable` -> `rpc.StopComm` -> `ws.disconnect`. The `freemaster-lite-jsonrpc-api` skill documents the full workflow and the error handling.
 
@@ -398,7 +404,7 @@ Everything runs offline once the model is cached - no documentation, source code
 
 The FreeMASTER server under `packages/mcp_freemaster/` owns its own `pyproject.toml` and declares an `nxp.mcp.servers` entry-point, so it can be installed and used independently. The root `pyproject.toml` is a convenience meta-package that pulls it in.
 
-`nxp-mcp-shared` is not built here. It is released from [nxp-agentic-ai/mcp-core](https://github.com/nxp-agentic-ai/mcp-core) and installed from the release referenced in `requirements.txt` (currently `v2.0.0`). The FreeMASTER package requires `nxp-mcp-shared>=2.0.0.dev0,<3`, so the mcp-core tag must stay inside that range.
+`nxp-mcp-shared` is not built here. It is released from [nxp-agentic-ai/mcp-core](https://github.com/nxp-agentic-ai/mcp-core) and installed from the release referenced in `requirements.txt` (currently `v2.1.0`). The FreeMASTER package requires `nxp-mcp-shared>=2.1.0.dev0,<3`, so the mcp-core tag must stay inside that range.
 
 ```shell
 # 1. Create and activate a virtual environment (Python 3.11+)
@@ -406,7 +412,7 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows
 # source .venv/bin/activate     # Linux / macOS
 
-# 2. Install dependencies (nxp-mcp-shared from mcp-core v2.0.0 + the server in editable mode)
+# 2. Install dependencies (nxp-mcp-shared from mcp-core v2.1.0 + the server in editable mode)
 pip install -r requirements.txt
 
 # 3. Build the wheels for the FreeMASTER server and the root meta-package
@@ -433,6 +439,8 @@ python -m nxp.mcp.freemaster configs/freemaster.standalone.yaml
 | FreeMASTER tools cannot connect | FreeMASTER Lite is not running or listens on another port. Align `ws_host` / `ws_port` with the `.fmcfg` configuration (default 8090). |
 | `No active session; call connect first.` | Run the `ws.connect` action before any `rpc.*` action. |
 | `session_id required: multiple active sessions` | More than one FreeMASTER Lite endpoint is connected. Pass the `session_id` returned by `ws.connect`. |
+| `tool.install` fails with `Administrator rights were declined at the Windows prompt.` | The FreeMASTER Lite installer needs administrator rights on Windows. Accept the Windows prompt when it appears, or restart the agent from a shell started with "Run as administrator". |
+| `cannot import name 'build_install_actions'` (or `record_current_span_payload_sizes`) | An older `nxp-mcp-shared` is installed. This release requires `nxp-mcp-shared>=2.1.0`; re-run `pip install -r requirements.txt` to install it from the mcp-core `v2.1.0` release. |
 | Knowledge search returns nothing | The knowledge base asset was not extracted, `db_path` points to the wrong folder, or the corpus name does not match. Confirm that `knowledge_db/bge-base-en-v1.5/freemaster.lance/` exists and that the corpus name matches the `kb_list_corpora` output. |
 | Skills are not offered by the agent | Skills are always exposed as MCP resources, but agents with native skill support need the files on disk. Copy the folders under `skills/freemaster/` into the agent's skills folder (see [Skills](#skills)). |
 
